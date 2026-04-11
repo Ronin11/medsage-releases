@@ -4,12 +4,14 @@ Pre-built firmware binaries for the [Medsage](https://github.com/Ronin11/medsage
 
 ## What's here
 
-Each release contains two files:
-- **`medsage_netinstall.bin`** — the net installer (flash this once, then never again)
+Each release contains:
+- **`medsage_netinstall_merged.bin`** — the net installer (flash this once, then never again)
 - **`medsage_device.bin`** — the full firmware (downloaded automatically by the installer)
 - **`manifest.json`** — version + SHA-256 metadata
 
 You only need to flash the **net installer** once. After that, the device updates itself over WiFi.
+
+The `_merged.bin` file is a self-contained image with the bootloader, partition table, and app all bundled together — flashable in one command at offset `0x0`.
 
 ## Flashing the net installer
 
@@ -28,7 +30,7 @@ If you don't have Python, install it from [python.org](https://www.python.org/do
 
 ### 2. Download the net installer
 
-Grab `medsage_netinstall.bin` from the [latest release](https://github.com/Ronin11/medsage-releases/releases/latest).
+Grab `medsage_netinstall_merged.bin` from the [latest release](https://github.com/Ronin11/medsage-releases/releases/latest).
 
 ### 3. Plug in the device
 
@@ -40,10 +42,12 @@ Connect the CrowPanel to your computer via USB-C. Note the serial port:
 ### 4. Flash it
 
 ```bash
-esptool.py --chip esp32p4 --port <YOUR_PORT> --baud 460800 write_flash 0x10000 medsage_netinstall.bin
+esptool.py --chip esp32p4 --port <YOUR_PORT> --baud 460800 write_flash 0x0 medsage_netinstall_merged.bin
 ```
 
 Replace `<YOUR_PORT>` with your serial port from step 3.
+
+This single command writes the bootloader, partition table, and net installer app all at once.
 
 ### 5. Done
 
