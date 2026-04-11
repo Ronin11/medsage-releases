@@ -2,86 +2,76 @@
 
 Pre-built firmware binaries for the [Medsage](https://github.com/Ronin11/medsage-device) medical device (CrowPanel ESP32-P4).
 
-## For end users (Net Installer)
+## What's here
 
-If your device already has the net installer flashed, just power it on. It will:
-1. Show a WiFi setup screen — pick your network and enter the password
-2. Automatically download the latest firmware from this repo
-3. Flash it and reboot into Medsage
+Each release contains two files:
+- **`medsage_netinstall.bin`** — the net installer (flash this once, then never again)
+- **`medsage_device.bin`** — the full firmware (downloaded automatically by the installer)
+- **`manifest.json`** — version + SHA-256 metadata
 
-That's it. No cables or software needed after the initial flash.
+You only need to flash the **net installer** once. After that, the device updates itself over WiFi.
 
-## First-time setup (flashing the net installer)
+## Flashing the net installer
 
-You only need to do this once per device. After this, the device updates itself.
+You need a USB-C cable and ~5 minutes. No source code, no compilers, no IDE.
 
-### Prerequisites
+### 1. Install esptool
 
-1. **VS Code** with the [ESP-IDF extension](https://marketplace.visualstudio.com/items?itemName=espressif.esp-idf-extension)
-   - Install VS Code: https://code.visualstudio.com
-   - Open VS Code, go to Extensions (Ctrl+Shift+X), search "ESP-IDF", install it
-   - Run the ESP-IDF setup wizard: press Ctrl+Shift+P, type "ESP-IDF: Configure ESP-IDF Extension", select **ESP-IDF v5.4** and let it install
+`esptool` is the official Espressif flashing tool. It's a single Python package.
 
-2. **USB-C cable** connected to the CrowPanel's USB-C port
+**Windows / macOS / Linux:**
+```bash
+pip install esptool
+```
 
-### Flash the net installer
+If you don't have Python, install it from [python.org](https://www.python.org/downloads/) first.
 
-1. Clone the main device repo:
-   ```bash
-   git clone --recursive https://github.com/Ronin11/medsage-device.git
-   cd medsage-device/device
-   ```
+### 2. Download the net installer
 
-2. Open the `device/` folder in VS Code
+Grab `medsage_netinstall.bin` from the [latest release](https://github.com/Ronin11/medsage-releases/releases/latest).
 
-3. In the VS Code terminal:
-   ```bash
-   make netinstall-flash
-   ```
-   This builds the minimal net installer image and flashes it to the device.
+### 3. Plug in the device
 
-4. The device will reboot and show "Medsage Installer" — follow the on-screen WiFi setup.
+Connect the CrowPanel to your computer via USB-C. Note the serial port:
+- **Windows:** `COM3` (check Device Manager)
+- **macOS:** `/dev/tty.usbserial-*` (run `ls /dev/tty.usb*`)
+- **Linux:** `/dev/ttyUSB0` or `/dev/ttyACM0` (run `ls /dev/ttyUSB* /dev/ttyACM*`)
 
-### Alternative: flash via ESP-IDF extension UI
+### 4. Flash it
 
-1. Open the `device/netinstall/` folder in VS Code
-2. Click the ESP-IDF icon in the sidebar
-3. Select your serial port
-4. Click "Build" then "Flash"
+```bash
+esptool.py --chip esp32p4 --port <YOUR_PORT> --baud 460800 write_flash 0x10000 medsage_netinstall.bin
+```
+
+Replace `<YOUR_PORT>` with your serial port from step 3.
+
+### 5. Done
+
+The device will reboot and show the WiFi setup screen. Pick your network, enter the password, and it will automatically download and install the latest Medsage firmware.
+
+That's it. Future updates happen over WiFi — no cable needed.
+
+## Troubleshooting
+
+**"Permission denied" on Linux:**
+```bash
+sudo usermod -a -G dialout $USER
+# log out and back in
+```
+
+**Device not detected:**
+- Try a different USB-C cable (some are charge-only)
+- Hold the BOOT button while plugging in to force download mode
+
+**Flash succeeds but device shows nothing:**
+- Press the RESET button on the back of the CrowPanel
 
 ## For developers
 
-### Publishing a new firmware release
-
-From the `device/` directory of the main repo:
+Publishing new releases is automated from the [main repo](https://github.com/Ronin11/medsage-device):
 
 ```bash
-make release
+cd device && make release
 ```
 
-This builds the firmware, generates a `manifest.json` with version + SHA256, and publishes both as a GitHub release here. Requires `gh` CLI authenticated.
-
-### Manual release
-
-1. Build: `make build`
-2. Note the version from `CMakeLists.txt` and compute the SHA:
-   ```bash
-   shasum -a 256 build/medsage_device.bin
-   ```
-3. Create `manifest.json`:
-   ```json
-   {
-     "version": "0.1.19",
-     "sha256": "abc123...",
-     "size_bytes": 2456789
-   }
-   ```
-4. Create a release on this repo, upload `medsage_device.bin` and `manifest.json` as assets.
-
-### Release asset format
-
-Each release must contain exactly two assets:
-- `manifest.json` — metadata (version, sha256, size_bytes)
-- `medsage_device.bin` — the firmware binary
-
-The net installer fetches `manifest.json` first, then downloads the binary and verifies its SHA-256 before flashing.
+This builds the firmware, generates `manifest.json`, and publishes both binaries here as a GitHub release.
